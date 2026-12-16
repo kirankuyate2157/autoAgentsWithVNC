@@ -1,0 +1,27 @@
+# Your applicant profile. The agent uses ONLY what is here to fill forms.
+# Anything it cannot find here it must leave blank / ask you (never invent).
+name: "Your Full Name"
+email: "you@example.com"
+phone: "+91-0000000000"
+location: "Mumbai, Maharashtra, India"
+linkedin: ""
+github: ""
+portfolio: ""
+resume_path: "/resume/resume.pdf"      # put your PDF in ./data/resume/resume.pdf
+
+search:
+  roles:                    # job titles to search on Indeed
+    - "AI Engineer"
+    - "Full Stack Developer"
+    - "Agentic AI Developer"
+  skills: ["Python", "React", "Node.js", "LLM agents", "Docker"]
+  locations: ["Mumbai", "Remote"]
+  min_match: "Skip jobs that clearly need skills or seniority I don't have."
+  exclude_keywords: ["unpaid", "commission only", "10+ years"]
+
+answers:                    # reusable form answers
+  work_authorization: "Authorized to work in India"
+  notice_period: "30 days"
+  expected_salary: ""       # leave empty -> agent skips optional field / flags required one
+  years_experience: ""
+  willing_to_relocate: "No"

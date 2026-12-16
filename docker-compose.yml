@@ -1,0 +1,89 @@
+# Isolated, always-on browser + AI agents.
+# browser  : Chromium on a virtual display (Xvfb) + noVNC so you can watch / take over.
+# openclaw : OpenClaw gateway, attached to that Chromium over CDP (shares its network namespace).
+# worker   : Python (browser-use) job-application bot, same Chromium, scripted + scheduled.
+name: job-agent
+
+x-hardening: &hardening
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+
+services:
+  browser:
+    <<: *hardening
+    build: ./browser
+    shm_size: "2gb"
+    environment:
+      VNC_PASSWORD: ${VNC_PASSWORD:?set VNC_PASSWORD in .env}
+      SCREEN_RES: ${SCREEN_RES:-1440x900x24}
+    ports:
+      - "127.0.0.1:6080:6080"     # noVNC  -> http://localhost:6080/vnc.html
+      - "127.0.0.1:18789:18789"   # OpenClaw gateway / control UI (served from this netns)
+    volumes:
+      - chrome-profile:/data/chrome          # logins & cookies survive restarts
+      - ./data/resume:/resume:ro
+      - ./data/downloads:/downloads
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:9222/json/version"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  openclaw:
+    <<: *hardening
+    build:
+      context: ./openclaw
+      args:
+        OPENCLAW_VERSION: ${OPENCLAW_VERSION:-latest}
+    network_mode: "service:browser"          # so Chromium's CDP stays on 127.0.0.1
+    depends_on:
+      browser: { condition: service_healthy }
+    environment:
+      LLM_PROVIDER: ${LLM_PROVIDER:-anthropic}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      OPENCLAW_GATEWAY_TOKEN: ${OPENCLAW_GATEWAY_TOKEN:?set OPENCLAW_GATEWAY_TOKEN in .env}
+    volumes:
+      - openclaw-state:/home/node/.openclaw
+      - ./data/resume:/resume:ro
+      - ./data/downloads:/downloads
+
+  worker:
+    <<: *hardening
+    build: ./worker
+    network_mode: "service:browser"
+    depends_on:
+      browser: { condition: service_healthy }
+    environment:
+      LLM_PROVIDER: ${LLM_PROVIDER:-anthropic}
+      LLM_FALLBACKS: ${LLM_FALLBACKS:-groq,openrouter}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      GOOGLE_MODEL: ${GOOGLE_MODEL:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-}
+      LLM_MODEL: ${LLM_MODEL:-claude-sonnet-5-5}
+      APPLY_MODE: ${APPLY_MODE:-review}          # review = fill but DON'T submit; auto = submit
+      MAX_APPLICATIONS_PER_RUN: ${MAX_APPLICATIONS_PER_RUN:-5}
+      SCHEDULE_HOURS: ${SCHEDULE_HOURS:-0}       # 0 = run only on demand
+      INDEED_EMAIL: ${INDEED_EMAIL:-}
+      INDEED_PASSWORD: ${INDEED_PASSWORD:-}
+    volumes:
+      - worker-data:/data
+      - ./data/resume:/resume:ro
+      - ./worker/profile.yaml:/app/profile.yaml:ro
+    command: ["python", "jobbot.py", "daemon"]
+
+volumes:
+  chrome-profile:
+  openclaw-state:
+  worker-data:
