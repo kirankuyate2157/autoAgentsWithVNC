@@ -69,3 +69,4 @@ http://localhost:18789/ (token in .env) and from chat channels you connect to it
 * OpenClaw can't see browser: `docker compose exec openclaw openclaw browser status` / `openclaw doctor`.
 * Switching LLM provider: edit `.env`, remove the `openclaw-state` volume, then `docker compose up -d`.
 # autoAgentsWithVNC
+# autoAgentsWithVNC
